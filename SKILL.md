@@ -1,6 +1,6 @@
 ---
 name: 12306-skill
-description: 使用 Python 脚本调用 12306 接口，查询车票、车站和列车信息。
+description: 查询 12306 火车票余票、车次、经停站和车站信息（免登录，只查不买）。用户问火车/高铁/动车车次、余票、票价时使用。运行：python3 ~/workspace/custom-skills/12306-skill/scripts/12306_apis.py <tool> --arg value
 ---
 
 # 12306 Skill

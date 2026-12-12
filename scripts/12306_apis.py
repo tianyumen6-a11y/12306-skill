@@ -353,7 +353,8 @@ def check_date(date: str) -> bool:
 
 def make_12306_request(url: str, scheme: dict[str, str] | None = None, cookies: dict[str, str] | None = None, headers: dict[str, str] | None = None, return_text: bool = False) -> Any:
     scheme = scheme or {}
-    headers = headers or {}
+    # 修复(2026-12-12): 12306 对无浏览器头请求返回精简页, 补 UA/语言头
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36", "Accept-Language": "zh-CN,zh;q=0.9", **(headers or {})}
     query = urlencode(scheme)
     full_url = f"{url}?{query}" if query else url
     try:
@@ -367,11 +368,8 @@ def make_12306_request(url: str, scheme: dict[str, str] | None = None, cookies: 
 
 
 def get_stations() -> dict[str, dict[str, str]]:
-    html = make_12306_request(WEB_URL, return_text=True)
-    if html is None or not isinstance(html, str): raise RuntimeError("Error: get 12306 web page failed.")
-    match = re.search(r"\./script/core/common/station_name.+?\.js", html)
-    if not match: raise RuntimeError("Error: get station name js file failed.")
-    station_js = make_12306_request(WEB_URL + match.group(0)[1:], return_text=True)
+    # 修复(2026-12-12): 12306 首页已无 station_name 脚本引用, 直抓官方 station_name.js
+    station_js = make_12306_request("https://kyfw.12306.cn/otn/resources/js/framework/station_name.js", return_text=True)
     if station_js is None or not isinstance(station_js, str): raise RuntimeError("Error: get station name js file failed.")
     raw_match = re.search(r"station_names\s*=\s*'([^']+)'", station_js)
     if not raw_match: raise RuntimeError("Error: parse station names failed.")
@@ -391,7 +389,7 @@ def get_lc_query_path() -> str:
 
 def init() -> None:
     global STATIONS, CITY_STATIONS, CITY_CODES, NAME_STATIONS, LCQUERY_PATH
-    lcquery_path_cache_file = os.path.join(__file__, "..", "lcquery_path")
+    lcquery_path_cache_file = os.path.join(os.path.dirname(__file__), "lcquery_path")
     if os.path.exists(lcquery_path_cache_file) and os.path.getmtime(lcquery_path_cache_file) > time.time() - 86400: # 缓存一天
         with open(lcquery_path_cache_file, "r", encoding="utf-8") as f:
             LCQUERY_PATH = f.read()
@@ -400,7 +398,7 @@ def init() -> None:
         with open(lcquery_path_cache_file, "w", encoding="utf-8") as f:
             f.write(LCQUERY_PATH)
     
-    stations_cache_file = os.path.join(__file__, "..", "stations.json")
+    stations_cache_file = os.path.join(os.path.dirname(__file__), "stations.json")
     if os.path.exists(stations_cache_file) and os.path.getmtime(stations_cache_file) > time.time() - 86400: # 缓存一天
         with open(stations_cache_file, "r", encoding="utf-8") as f:
             STATIONS = json.load(f)
@@ -430,12 +428,12 @@ def tool_get_current_date() -> str:
 
 def tool_refresh_cache() -> str:
     """手动刷新站点与查询路径缓存，强制重新执行一次初始化流程。"""
-    lcquery_path_cache_file = os.path.join(__file__, "..", "lcquery_path")
+    lcquery_path_cache_file = os.path.join(os.path.dirname(__file__), "lcquery_path")
     LCQUERY_PATH = get_lc_query_path()
     with open(lcquery_path_cache_file, "w", encoding="utf-8") as f:
         f.write(LCQUERY_PATH)
     
-    stations_cache_file = os.path.join(__file__, "..", "stations.json")
+    stations_cache_file = os.path.join(os.path.dirname(__file__), "stations.json")
     STATIONS = get_stations()
     with open(stations_cache_file, "w", encoding="utf-8") as f:
         json.dump(STATIONS, f, ensure_ascii=False)
